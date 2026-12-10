@@ -22,9 +22,10 @@ def choose(live_text, lists, now):
     """(text to publish or None, message, ok)."""
     live = payload(live_text)
     signed = [(payload(t), t) for t in lists]
-    newer = [(p, t) for p, t in signed if p["seq"] > live["seq"]]  # lists numbered at or below the live one are spent
+    # lists numbered at or below the live one are spent; one dated before it would only shorten the testers' time
+    newer = [(p, t) for p, t in signed if p["seq"] > live["seq"] and p["issued"] >= live["issued"]]
     if any(sorted(p["ids"]) != sorted(live["ids"]) for p, _ in newer):
-        return None, "The published list was changed by hand after these lists were signed (a key was revoked or restored). Not publishing. Open the Aurum Key Manager and press Publish to sign new ones.", False
+        return None, "The published list was changed by hand after these lists were signed (a key was revoked or restored). Not publishing. Open the Aurum Key Manager on the PC and press Publish within 7 days to sign new ones (testers stop 14 days after the published list was signed).", False
     age = (now - live["issued"]) / DAY
     due = [(p, t) for p, t in newer if p["issued"] <= now]
     if due:
