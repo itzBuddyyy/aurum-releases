@@ -1,0 +1,29 @@
+# Publishes the next licence list (revoked.json) when it is due, so Aurum tester builds keep running offline.
+# The lists are signed in advance on the developer's PC and wait in the PRESIGNED_LISTS secret: no signing key
+# is ever on GitHub, and this job can only publish a list the developer already signed.
+# Source of this file: the aurum repo, packaging/releases-repo/ (edit it there).
+name: Licence list
+on:
+  schedule:
+    - cron: "23 4 * * *" # daily: a late or skipped run delays the weekly list by a day at most
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: licence-list
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Take the next signed list when it is due
+        env:
+          PRESIGNED_LISTS: ${{ secrets.PRESIGNED_LISTS }}
+        run: python3 .github/licence_list.py
+      - name: Publish it
+        run: |
+          git diff --quiet -- revoked.json && exit 0
+          git config user.name "Aurum licence list"
+          git config user.email "licence-list@users.noreply.github.com"
+          git commit -qm "revoked.json: next signed list" -- revoked.json
+          git push
